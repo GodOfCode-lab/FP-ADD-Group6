@@ -5,15 +5,17 @@ date: "2026-12-08"
 output: html_document
 ---
 ```{r}
-install.packages(c("tidyverse", "scales", "corrplot", "patchwork", "factoextra"))
+install.packages(c("factoextra"))
 ```
 ```{r}
-library(tidyverse)
-library(scales)
-library(corrplot)
-library(patchwork) # Untuk menyusun gabungan grafik (Dashboard)
+#library(tidyverse)
+#library(scales)
+#library(corrplot)
+#library(patchwork) # Untuk menyusun gabungan grafik (Dashboard)
+library(factoextra)
 ```
 ```{r}
+# DATA EXPLORATION
 spotify_raw <- read.csv("spotify.csv", fileEncoding = "Latin1", na.strings = c("", "NA"))
 
 dim(spotify_raw)     # Mengecek jumlah baris (953) dan kolom (24)
@@ -21,6 +23,7 @@ glimpse(spotify_raw) # Mengecek tipe data tiap kolom
 summary(spotify_raw) # Ringkasan statistik awal
 ```
 ```{r}
+# DATA CLEANING & PREPROCESSING
 spotify_clean <- spotify_raw %>%
   # 1. Hapus koma pemisah ribuan dan ubah ke numerik
   mutate(
@@ -38,5 +41,60 @@ spotify_clean <- spotify_raw %>%
 
 # Cek ulang jumlah missing value per kolom 
 colSums(is.na(spotify_clean))
+```
+```{r}
+# DESCRIPTIVE ANALYSIS
+# Statistik deskriptif variabel numerik utama
+spotify_clean %>%
+  summarise(
+    total_lagu = n(),
+    mean_streams = mean(streams),
+    median_streams = median(streams),
+    sd_streams = sd(streams),
+    mean_bpm = mean(bpm),
+    mean_danceability = mean(danceability_.),
+    mean_energy = mean(energy_.),
+    mean_valence = mean(valence_.)
+  )
+
+# Proporsi lagu berdasarkan Mode (Major vs Minor) dan Key
+table(spotify_clean$mode)
+prop.table(table(spotify_clean$mode)) * 100
+table(spotify_clean$key, useNA = "ifany")
+```
+```{r}
+# OUTLIER DETECTION
+# Visualisasi Boxplot untuk deteksi outlier pada streams
+ggplot(spotify_clean, aes(y = streams)) +
+  geom_boxplot(fill = "#1DB954", alpha = 0.7) +
+  scale_y_continuous(labels = label_number(scale_cut = cut_short_scale())) +
+  labs(title = "Deteksi Outlier pada Total Streams Spotify", y = "Jumlah Streams")
+
+# Hitung batas atas outlier dengan metode IQR
+Q1 <- quantile(spotify_clean$streams, 0.25)
+Q3 <- quantile(spotify_clean$streams, 0.75)
+IQR_val <- Q3 - Q1
+batas_atas <- Q3 + 1.5 * IQR_val
+
+sum(spotify_clean$streams > batas_atas) # Jumlah lagu outlier (mega-hits)
+```
+```{r}
+# ANALISIS LANJUTAN: K-MEANS CLUSTERING
+library(factoextra)
+fitur_audio <- spotify_clean %>%
+  select(danceability_., energy_., valence_., acousticness_., bpm) %>%
+  scale() # Wajib standarisasi sebelum K-Means
+
+# Menentukan jumlah klaster (k) optimal dengan Elbow Method
+fviz_nbclust(fitur_audio, kmeans, method = "wss")
+
+# Jalankan K-Means (misal k = 3)
+set.seed(123)
+km_res <- kmeans(fitur_audio, centers = 3, nstart = 25)
+spotify_clean$cluster <- as.factor(km_res$cluster)
+fviz_cluster(km_res, data = fitur_audio, geom = "point")
+```
+```{r}
+
 ```
 
