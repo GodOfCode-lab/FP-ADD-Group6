@@ -1,0 +1,42 @@
+---
+title: "FP_ADD_Group9"
+author: "Ahmad Raffi Athalla_5026251085"
+date: "2026-12-08"
+output: html_document
+---
+```{r}
+install.packages(c("tidyverse", "scales", "corrplot", "patchwork", "factoextra"))
+```
+```{r}
+library(tidyverse)
+library(scales)
+library(corrplot)
+library(patchwork) # Untuk menyusun gabungan grafik (Dashboard)
+```
+```{r}
+spotify_raw <- read.csv("spotify.csv", fileEncoding = "Latin1", na.strings = c("", "NA"))
+
+dim(spotify_raw)     # Mengecek jumlah baris (953) dan kolom (24)
+glimpse(spotify_raw) # Mengecek tipe data tiap kolom
+summary(spotify_raw) # Ringkasan statistik awal
+```
+```{r}
+spotify_clean <- spotify_raw %>%
+  # 1. Hapus koma pemisah ribuan dan ubah ke numerik
+  mutate(
+    streams = as.numeric(streams), # Baris ke-575 yang rusak otomatis menjadi NA
+    in_deezer_playlists = as.numeric(gsub(",", "", in_deezer_playlists)),
+    in_shazam_charts = as.numeric(gsub(",", "", in_shazam_charts)),
+    key = as.factor(key),
+    mode = as.factor(mode)
+  ) %>%
+  # 2. Hapus 1 baris anomali pada streams yang rusak (NA)
+  filter(!is.na(streams)) %>%
+  # 3. Tangani duplikat lagu (ambil yang memiliki streams tertinggi)
+  arrange(desc(streams)) %>%
+  distinct(track_name, artist.s._name, .keep_all = TRUE)
+
+# Cek ulang jumlah missing value per kolom 
+colSums(is.na(spotify_clean))
+```
+
